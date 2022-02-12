@@ -156,7 +156,10 @@
   (boundp x))
 
 (defun fboundp (x)
-  (fboundp x))
+  (if (symbolp x)
+      (fboundp x)
+      (error "Invalid function name ~a" x)))
+
 
 (defun eq (x y) (eq x y))
 (defun eql (x y) (eq x y))
