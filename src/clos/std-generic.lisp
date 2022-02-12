@@ -226,10 +226,10 @@
 ;;; Issue #423
 ;;  https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
 ;;;
-(defvar *clos-override-general-function* nil "Enable/Disable override general-function")
+(defvar *clos-override-general-function* nil "Enable/Disable override general-function. Default - disable")
 
 
-(defparameter +special-op-table+
+(defparameter +clos-prevent-gf-name-table+
   (list 
    'block      'let*                  'return-from      
    'catch      'load-time-value       'setq             
@@ -241,14 +241,14 @@
    'labels     'progv                                  
    'let        'quote ))
 
-(defun clos-forbiden-name (name)
+(defun %clos-forbiden-gf-name (name)
   (error "This name ~S is cannot use as name general function" name))
 
-(defun clos-prevent-special-name (name)
-  (if (jscl::memq name +special-op-table+)
-      (clos-forbiden-name name)))
+(defun %clos-prevent-gf-name (name)
+  (if (jscl::memq name +clos-prevent-gf-name-table+)
+      (%clos-forbiden-gf-name name)))
 
-(defun clos-prevent-ordinary-name (name)
+(defun %clos-prevent-ordinary-gf-name (name)
   (if (fboundp name)
       (cond ((find-generic-function name)
              (if *clos-override-general-function*
@@ -256,7 +256,7 @@
                  (clos-forbiden-name name)))
             (t t))))
 
-(defun clos-incompatible-gf-classes (name)
+(defun %clos-incompatible-gf-classes (name)
   (error "New ~S GF definition has incompatible classes." name))
 
 
@@ -279,51 +279,63 @@
           (setf-find-generic-function function-name gf)
           gf))))
 
-(defun clos-check-congruence-gfs (exists-gf new-gf-class new-method-class new-ll)
+(defun %clos-check-congruence-gfs (exists-gf new-gf-class new-method-class new-ll)
   (let ((exists (class-of exists-gf))
-        (exists-gf-name (!slot-value exists-gf 'name))
+        (exists-gf-name (slot-value exists-gf 'name))
         (exists-lll)
         (new-lll))
+    ;; check general-function class
     (unless (eq (class-of exists-gf) new-gf-class)
-      (clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+      (%clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+    ;; check method class
     (unless (eq (slot-value exists-gf 'method-class) new-method-class)
-      (clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+      (%clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+    ;; check lambda-list
     (setq exists-lll (length (!slot-value exists-gf 'lambda-list))
           new-lll (length new-ll))
     (unless (eq exists-lll new-lll)
       (if *clos-override-general-function*
-          (warn "New GF definition ~S lambda list overriden exists. The GF contains ~a methods.~%
-       CLOS system unstable " exists-gf-name (length (!slot-value exists-gf 'methods))))
-      (error "New GF definition incompatible with exists."))
+          (warn "New GF ~s definition lambda list overriden exists.
+          CLOS system may be unstable. " exists-gf-name)
+          (error "New GF ~s definition incompatible with exists." exists-gf-name)))
     t))
            
 
 (defun %ensure-generic-function (function-name &rest all-keys)
-  (clos-prevent-special-name function-name)
-  (clos-prevent-ordinary-name function-name)
+  ;; check gf name
+  (%clos-prevent-gf-name function-name)
+  (%clos-prevent-ordinary-gf-name function-name)
   (let ((egf (find-generic-function function-name nil))
         (generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-        (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*)))
-    (if egf
-        ;; gf overriden exists
-        (progn
-          (setf-generic-function-lambda-list egf lambda-list)
-          (setf-generic-function-methods gf ())
-          (finalize-generic-function egf)
-          egf)
-        ;; or create this
-        (let*
-            ((generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-             (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
-             (gf (apply (if (eq generic-function-class *the-class-standard-gf*)
-                            #'make-instance-standard-generic-function
-                            #'make-instance)
-                        generic-function-class
-                        :name function-name
-                        :method-class method-class
-                        all-keys)))
-          (setf-find-generic-function function-name gf)
-          gf))))
+        (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
+        (gf-lambda-list (get-keyword-from all-keys :lambda-list nil)))
+    (flet ((override-gf ()
+             ;; override gf descriptor
+             (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
+             (setf-generic-function-lambda-list egf gf-lambda-list)
+             (setf-generic-function-methods egf '())
+             (finalize-generic-function egf)
+             egf)
+           (create-new-gf ()
+             ;; create new gf descriptor
+             (let*
+                 ((generic-function-class
+                    (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
+                  (method-class
+                    (get-keyword-from all-keys :method-class *the-class-standard-method*))
+                  (gf
+                    (apply (if (eq generic-function-class *the-class-standard-gf*)
+                               #'make-instance-standard-generic-function
+                               #'make-instance)
+                           generic-function-class
+                           :name function-name
+                           :method-class method-class
+                           all-keys)))
+               (setf-find-generic-function function-name gf)
+               (setq egf gf))))           
+      (if egf
+          (override-gf)
+          (create-new-gf)))))
 
 ;;; end issue #423
 
