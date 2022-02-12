@@ -259,7 +259,7 @@
 (defun clos-incompatible-gf-classes (name)
   (error "New ~S GF definition has incompatible classes." name))
 
-#+nil
+
 (defun !ensure-generic-function (function-name &rest all-keys)
   (let ((egf (find-generic-function function-name nil)))
     (if egf
@@ -298,7 +298,7 @@
     t))
            
 
-(defun !ensure-generic-function (function-name &rest all-keys)
+(defun %ensure-generic-function (function-name &rest all-keys)
   (clos-prevent-special-name function-name)
   (clos-prevent-ordinary-name function-name)
   (let ((egf (find-generic-function function-name nil))
@@ -309,20 +309,21 @@
         (progn
           (setf-generic-function-lambda-list egf lambda-list)
           (setf-generic-function-methods gf ())
+          (finalize-generic-function egf)
           egf)
-      ;; or create this
-      (let*
-          ((generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-           (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
-           (gf (apply (if (eq generic-function-class *the-class-standard-gf*)
-                          #'make-instance-standard-generic-function
-                        #'make-instance)
-                      generic-function-class
-                      :name function-name
-                      :method-class method-class
-                      all-keys)))
-        (setf-find-generic-function function-name gf)
-        gf))))
+        ;; or create this
+        (let*
+            ((generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
+             (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
+             (gf (apply (if (eq generic-function-class *the-class-standard-gf*)
+                            #'make-instance-standard-generic-function
+                            #'make-instance)
+                        generic-function-class
+                        :name function-name
+                        :method-class method-class
+                        all-keys)))
+          (setf-find-generic-function function-name gf)
+          gf))))
 
 ;;; end issue #423
 
@@ -356,11 +357,12 @@
 
 ;;; @vlad-km
 (defun finalize-generic-function (gf)
-  (setf-generic-function-discriminating-function gf
-                                                 (funcall (if (eq (!class-of gf) *the-class-standard-gf*)
-                                                              #'std-compute-discriminating-function
-                                                              #'compute-discriminating-function)
-                                                          gf))
+  (setf-generic-function-discriminating-function
+   gf
+   (funcall (if (eq (!class-of gf) *the-class-standard-gf*)
+                #'std-compute-discriminating-function
+                #'compute-discriminating-function)
+            gf))
   (let* ((fname (generic-function-name gf))
          (sfname (setf-function-symbol fname)))
     (cond ((and (consp fname) (equal (car fname) 'setf))
