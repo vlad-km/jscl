@@ -223,6 +223,43 @@
 
 ;;; ensure-generic-function
 ;;; @vlad-km
+;;; Issue #423
+;;  https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
+;;;
+(defvar *clos-override-general-function* nil "Enable/Disable override general-function")
+
+
+(defparameter +special-op-table+
+  (list 
+   'block      'let*                  'return-from      
+   'catch      'load-time-value       'setq             
+   'eval-when  'locally               'symbol-macrolet  
+   'flet       'macrolet              'tagbody          
+   'function   'multiple-value-call   'the              
+   'go         'multiple-value-prog1  'throw            
+   'if         'progn                 'unwind-protect   
+   'labels     'progv                                  
+   'let        'quote ))
+
+(defun clos-forbiden-name (name)
+  (error "This name ~S is cannot use as name general function" name))
+
+(defun clos-prevent-special-name (name)
+  (if (jscl::memq name +special-op-table+)
+      (clos-forbiden-name name)))
+
+(defun clos-prevent-ordinary-name (name)
+  (if (fboundp name)
+      (cond ((find-generic-function name)
+             (if *clos-override-general-function*
+                 t
+                 (clos-forbiden-name name)))
+            (t t))))
+
+(defun clos-incompatible-gf-classes (name)
+  (error "New ~S GF definition has incompatible classes." name))
+
+#+nil
 (defun !ensure-generic-function (function-name &rest all-keys)
   (let ((egf (find-generic-function function-name nil)))
     (if egf
@@ -241,6 +278,54 @@
                         all-keys)))
           (setf-find-generic-function function-name gf)
           gf))))
+
+(defun clos-check-congruence-gfs (exists-gf new-gf-class new-method-class new-ll)
+  (let ((exists (class-of exists-gf))
+        (exists-gf-name (!slot-value exists-gf 'name))
+        (exists-lll)
+        (new-lll))
+    (unless (eq (class-of exists-gf) new-gf-class)
+      (clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+    (unless (eq (slot-value exists-gf 'method-class) new-method-class)
+      (clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+    (setq exists-lll (length (!slot-value exists-gf 'lambda-list))
+          new-lll (length new-ll))
+    (unless (eq exists-lll new-lll)
+      (if *clos-override-general-function*
+          (warn "New GF definition ~S lambda list overriden exists. The GF contains ~a methods.~%
+       CLOS system unstable " exists-gf-name (length (!slot-value exists-gf 'methods))))
+      (error "New GF definition incompatible with exists."))
+    t))
+           
+
+(defun !ensure-generic-function (function-name &rest all-keys)
+  (clos-prevent-special-name function-name)
+  (clos-prevent-ordinary-name function-name)
+  (let ((egf (find-generic-function function-name nil))
+        (generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
+        (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*)))
+    (if egf
+        ;; gf overriden exists
+        (progn
+          (setf-generic-function-lambda-list egf lambda-list)
+          (setf-generic-function-methods gf ())
+          egf)
+      ;; or create this
+      (let*
+          ((generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
+           (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
+           (gf (apply (if (eq generic-function-class *the-class-standard-gf*)
+                          #'make-instance-standard-generic-function
+                        #'make-instance)
+                      generic-function-class
+                      :name function-name
+                      :method-class method-class
+                      all-keys)))
+        (setf-find-generic-function function-name gf)
+        gf))))
+
+;;; end issue #423
+
 
 ;;; finalize-generic-function
 ;;; N.B. Same basic idea as finalize-inheritance.  Takes care of recomputing
