@@ -253,7 +253,7 @@
       (cond ((find-generic-function name)
              (if *clos-override-general-function*
                  t
-                 (clos-forbiden-name name)))
+                 (%clos-forbiden-gf-name name)))
             (t t))))
 
 (defun %clos-incompatible-gf-classes (name)
@@ -281,15 +281,15 @@
 
 (defun %clos-check-congruence-gfs (exists-gf new-gf-class new-method-class new-ll)
   (let ((exists (class-of exists-gf))
-        (exists-gf-name (slot-value exists-gf 'name))
+        (exists-gf-name (!slot-value exists-gf 'name))
         (exists-lll)
         (new-lll))
     ;; check general-function class
     (unless (eq (class-of exists-gf) new-gf-class)
-      (%clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+      (%clos-incompatible-gf-classes (!slot-value exists-gf 'name)))
     ;; check method class
-    (unless (eq (slot-value exists-gf 'method-class) new-method-class)
-      (%clos-incompatible-gf-classes (slot-value exists-gf 'name)))
+    (unless (eq (!slot-value exists-gf 'method-class) new-method-class)
+      (%clos-incompatible-gf-classes (!slot-value exists-gf 'name)))
     ;; check lambda-list
     (setq exists-lll (length (!slot-value exists-gf 'lambda-list))
           new-lll (length new-ll))
