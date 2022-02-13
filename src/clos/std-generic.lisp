@@ -250,42 +250,14 @@
   (if (jscl::memq name +clos-prevent-gf-name-table+)
       (%clos-forbiden-gf-name name)))
 
-(defun %clos-check-gf-setf-name (name)
-  (if (not (and (= (length name) 2)
-                (eq (car name) 'setf)))
-      (%clos-forbiden-gf-name name))
-  (unless (symbolp (cadr name)) (%clos-forbiden-gf-name name))
-  ;; it's correct setf-name form
-  (let ((setf-name (cadr name))
-        (bound-name) (exists-gf-name))
-    (%clos-prevent-special-gf-name setf-name)
-    (setq bound-name (fboundp setf-name)
-          (find-generic-function setf-name nil))
-    ;; t t - exists gf
-    ;; t nil- exists fn - error
-    ;; nil t - first definition (setf gf) for exists gf
-    ;; nil nil - firstly definition (setf gf) form)
-    (cond ((equal bound-name '(t nil)) (%clos-forbiden-gf-name name))
-          ((equal bound-name '(t t)) (%clos-check-over-gf-mode))
-          (t  t))))
+(defun correct-setf-pair-name-p (x)
+  (and (= (length name) 2)
+       (eq (car name) 'setf)
+       (symbolp (car name))))
 
-#+nil
-(defun %clos-prevent-ordinary-gf-name (name)
-  (cond ((and (consp name)
-              (= (length name) 2) (eq (car name) 'setf))
-         ;; setf-name form
-         (%clos-check-gf-setf-name name))
-        ((symbolp name)
-         (if (fboundp name)
-             (cond ((find-generic-function name nil)
-                    ;; exists gf
-                    (if *clos-override-general-function*
-                        t
-                        (%clos-forbiden-gf-name name)))
-                   ;; exists function
-                   (t (%clos-forbiden-gf-name name)))))
-        ;; wtf?
-        (t (%clos-forbiden-gf-name name))))
+(defun %clos-check-gf-setf-name (name)
+  (unless (correct-setf-pair-p name)
+    (%clos-forbiden-gf-name name)))
 
 (defun %clos-prevent-ordinary-gf-name (name)
   (if (fboundp name)
@@ -342,7 +314,7 @@
     t))
 
 (defun %ensure-generic-function (function-name &rest all-keys)
-  ;; check gf name
+  ;; check gf name - `setf pair` or symbol 
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
         ((symbolp function-name)
