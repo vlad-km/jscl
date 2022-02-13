@@ -311,7 +311,6 @@
           (error "New GF ~s definition incompatible with exists." exists-gf-name)))
     t))
 
-             (finalize-generic-function egf)
 (defun %ensure-generic-function (function-name &rest all-keys)
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
