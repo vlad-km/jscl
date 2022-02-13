@@ -228,6 +228,8 @@
 ;;;
 (defvar *clos-override-general-function* nil "Enable/Disable override general-function. Default - disable")
 
+(defun %clos-check-over-gf-mode nil *clos-override-general-function*)
+(defun clos-override-gf (&optional (enable t)) (setq *clos-override-general-function* enable))
 
 (defparameter +clos-prevent-gf-name-table+
   (list 
@@ -242,23 +244,62 @@
    'let        'quote ))
 
 (defun %clos-forbiden-gf-name (name)
-  (error "This name ~S is cannot use as name general function" name))
+  (error "This name ~S is cannot use as name generic function" name))
 
-(defun %clos-prevent-gf-name (name)
+(defun %clos-prevent-special-gf-name (name)
   (if (jscl::memq name +clos-prevent-gf-name-table+)
       (%clos-forbiden-gf-name name)))
 
+(defun %clos-check-gf-setf-name (name)
+  (if (not (and (= (length name) 2)
+                (eq (car name) 'setf)))
+      (%clos-forbiden-gf-name name))
+  (unless (symbolp (cadr name)) (%clos-forbiden-gf-name name))
+  ;; it's correct setf-name form
+  (let ((setf-name (cadr name))
+        (bound-name) (exists-gf-name))
+    (%clos-prevent-special-gf-name setf-name)
+    (setq bound-name (fboundp setf-name)
+          (find-generic-function setf-name nil))
+    ;; t t - exists gf
+    ;; t nil- exists fn - error
+    ;; nil t - first definition (setf gf) for exists gf
+    ;; nil nil - firstly definition (setf gf) form)
+    (cond ((equal bound-name '(t nil)) (%clos-forbiden-gf-name name))
+          ((equal bound-name '(t t)) (%clos-check-over-gf-mode))
+          (t  t))))
+
+#+nil
+(defun %clos-prevent-ordinary-gf-name (name)
+  (cond ((and (consp name)
+              (= (length name) 2) (eq (car name) 'setf))
+         ;; setf-name form
+         (%clos-check-gf-setf-name name))
+        ((symbolp name)
+         (if (fboundp name)
+             (cond ((find-generic-function name nil)
+                    ;; exists gf
+                    (if *clos-override-general-function*
+                        t
+                        (%clos-forbiden-gf-name name)))
+                   ;; exists function
+                   (t (%clos-forbiden-gf-name name)))))
+        ;; wtf?
+        (t (%clos-forbiden-gf-name name))))
+
 (defun %clos-prevent-ordinary-gf-name (name)
   (if (fboundp name)
-      (cond ((find-generic-function name)
+      (cond ((find-generic-function name nil)
+             ;; exists gf
              (if *clos-override-general-function*
                  t
                  (%clos-forbiden-gf-name name)))
-            (t t))))
+            ;; exists function
+            (t (%clos-forbiden-gf-name name)))))
+
 
 (defun %clos-incompatible-gf-classes (name)
   (error "New ~S GF definition has incompatible classes." name))
-
 
 (defun !ensure-generic-function (function-name &rest all-keys)
   (let ((egf (find-generic-function function-name nil)))
@@ -295,20 +336,25 @@
           new-lll (length new-ll))
     (unless (eq exists-lll new-lll)
       (if *clos-override-general-function*
-          (warn "New GF ~s definition lambda list overriden exists.
-          CLOS system may be unstable. " exists-gf-name)
+          (warn "New ~S GF definition lambda list overriden exists.
+         CLOS system may be unstable. " exists-gf-name)
           (error "New GF ~s definition incompatible with exists." exists-gf-name)))
     t))
-           
 
 (defun %ensure-generic-function (function-name &rest all-keys)
   ;; check gf name
-  (%clos-prevent-gf-name function-name)
-  (%clos-prevent-ordinary-gf-name function-name)
+  (cond ((consp function-name)
+         (%clos-check-gf-setf-name function-name))
+        ((symbolp function-name)
+         (%clos-prevent-special-gf-name function-name)
+         (%clos-prevent-ordinary-gf-name function-name))
+        (t (error "Wrong GF name ~a" function-name)))
   (let ((egf (find-generic-function function-name nil))
         (generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
         (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
-        (gf-lambda-list (get-keyword-from all-keys :lambda-list nil)))
+        (gf-lambda-list (%lmapcar
+                         (lambda (x) (if (consp x) (car x) x))
+                         (get-keyword-from all-keys :lambda-list nil))))
     (flet ((override-gf ()
              ;; override gf descriptor
              (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
