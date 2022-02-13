@@ -196,11 +196,12 @@
      (:method-class
       (list ':method-class
             `(!find-class ',(cadr option))))
+     (:documentation
+      (list ':documentation ,(cadr option)))
      (t (list `',(car option) `',(cadr option)))))
 
  (defun canonicalize-defgeneric-options (options)
    (mapappend #'canonicalize-defgeneric-option options)))
-
 
 ;;; find-generic-function looks up a generic function by name.  It's an
 ;;; artifact of the fact that our generic function metaobjects can't legally
@@ -357,6 +358,7 @@
           (create-new-gf)))))
 
 (defun %ensure-generic-function (function-name &rest all-keys)
+  (print all-keys)
   ;; check gf name - `setf pair` or symbol 
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
@@ -367,7 +369,7 @@
   (let ((egf (find-generic-function function-name nil))
         (generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
         (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
-        (methods (remove :method exprs :key #'first :test-not #'eql))
+        (methods (remove :method all-keys :key #'first :test-not #'eql))
         (gf-methods)
         (gf-lambda-list (%lmapcar
                          (lambda (x) (if (consp x) (car x) x))
@@ -405,6 +407,7 @@
                                      (dolist (el methods)
                                        (rplaca el function-name)
                                        (collect `(defmethod ,@el)))))))
+      
       (if egf
           (override-gf)
         (create-new-gf))
