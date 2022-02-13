@@ -179,8 +179,6 @@
 (defun (setf method-function) (new-value method)
   (setf-slot-value method 'function new-value))
 
-
-
 (eval-always
  (defun canonicalize-defgeneric-ll (lst)
   (if lst
@@ -228,7 +226,6 @@
 ;;  https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
 ;;;
 (defvar *clos-override-general-function* nil "Enable/Disable override general-function. Default - disable")
-
 (defun %clos-check-over-gf-mode nil *clos-override-general-function*)
 (defun clos-override-gf (&optional (enable t)) (setq *clos-override-general-function* enable))
 
@@ -267,7 +264,7 @@
              (if *clos-override-general-function*
                  t
                  (%clos-forbiden-gf-name name)))
-            ;; exists function
+            ;; exists function - not GF
             (t (%clos-forbiden-gf-name name)))))
 
 
@@ -314,9 +311,8 @@
           (error "New GF ~s definition incompatible with exists." exists-gf-name)))
     t))
 
-#+nil
+             (finalize-generic-function egf)
 (defun %ensure-generic-function (function-name &rest all-keys)
-  ;; check gf name - `setf pair` or symbol 
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
         ((symbolp function-name)
@@ -339,87 +335,21 @@
            (create-new-gf ()
              ;; create new gf descriptor
              (let*
-                 ((generic-function-class
-                    (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-                  (method-class
-                    (get-keyword-from all-keys :method-class *the-class-standard-method*))
-                  (gf
-                    (apply (if (eq generic-function-class *the-class-standard-gf*)
-                               #'make-instance-standard-generic-function
-                               #'make-instance)
-                           generic-function-class
-                           :name function-name
-                           :method-class method-class
-                           all-keys)))
+                 ((generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
+                  (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
+                  (gf (apply (if (eq generic-function-class *the-class-standard-gf*)
+                                 #'make-instance-standard-generic-function
+                                 #'make-instance)
+                             generic-function-class
+                             :name function-name
+                             :method-class method-class
+                             all-keys)))
                (setf-find-generic-function function-name gf)
-               (setq egf gf))))           
-      (if egf
-          (override-gf)
-          (create-new-gf)))))
-
-(defun %ensure-generic-function (function-name &rest all-keys)
-  (print all-keys)
-  ;; check gf name - `setf pair` or symbol 
-  (cond ((consp function-name)
-         (%clos-check-gf-setf-name function-name))
-        ((symbolp function-name)
-         (%clos-prevent-special-gf-name function-name)
-         (%clos-prevent-ordinary-gf-name function-name))
-        (t (error "Wrong GF name ~a" function-name)))
-  (let ((egf (find-generic-function function-name nil))
-        (generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-        (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
-        (methods (remove :method all-keys :key #'first :test-not #'eql))
-        (gf-methods)
-        (gf-lambda-list (%lmapcar
-                         (lambda (x) (if (consp x) (car x) x))
-                         (get-keyword-from all-keys :lambda-list nil))))
-    (print methods)
-    (print generic-function-class)
-    (print method-class)
-    (print gf-lambda-list)
-    (flet ((override-gf ()
-             ;; override gf descriptor
-             (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
-             (setf-generic-function-lambda-list egf gf-lambda-list)
-             (setf-generic-function-methods egf '())
-             (finalize-generic-function egf)
-             egf)
-           (create-new-gf ()
-             ;; create new gf descriptor
-             (let*
-                 ((generic-function-class
-                    (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-                  (method-class
-                    (get-keyword-from all-keys :method-class *the-class-standard-method*))
-                  (gf
-                    (apply (if (eq generic-function-class *the-class-standard-gf*)
-                               #'make-instance-standard-generic-function
-                               #'make-instance)
-                           generic-function-class
-                           :name function-name
-                           :method-class method-class
-                           all-keys)))
-               (setf-find-generic-function function-name gf)
-               (setq egf gf)))
-           (transform-methods-gf ()
-             (dolist (el methods)
-               (rplaca el function-name)))
-           (expand-methods-gf ()
-             (setq gf-methods
-                   (with-collect
-                     (dolist (el methods)
-                       (rplaca el function-name)
-                       (collect `(defmethod ,@el)))))))
-      
+               (setq egf gf))))
       (if egf
           (override-gf)
           (create-new-gf))
-      (if methods
-          (expand-methods-gf))
-      `(progn
-         ,@gf-methods
-         ,egf))))
+      egf)))
 
 
 ;;; end issue #423
