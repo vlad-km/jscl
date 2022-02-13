@@ -367,6 +367,7 @@
 ;;; @vlad-km
 ;;; hardcode version macro for (setf generic name) syntax
 ;;; note: no good idea.
+;;; note: makdefgf 
 (defun makdefgf (sfn sname fn)
   (let ()
     (FSET sfn fn)
