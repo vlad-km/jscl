@@ -322,6 +322,19 @@
           (error "New GF ~s definition incompatible with exists." exists-gf-name)))
     t))
 
+
+(defun das!compile-method-function  (fname ll fn-body) 
+  `(lambda (args next-emfun) 
+     (flet ((call-next-method (&rest cnm-args) 
+                              (if (null next-emfun) 
+                                  (error "No next method for the generic function ~S." ,fname) 
+                                (funcall next-emfun (or cnm-args args)))) 
+            (next-method-p () 
+                           (not (null next-emfun)))) 
+       (apply #'(lambda ,ll 
+                  ,@fn-body) 
+              args))))
+  
 (defun %ensure-generic-function (function-name &rest all-keys)
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
@@ -355,7 +368,19 @@
                              :method-class method-class
                              all-keys)))
                (setf-find-generic-function function-name gf)
-               (setq egf gf))))
+               (setq egf gf)))
+           (expand-emf
+               (f-n l-l qus spec fn-code)
+             `(ensure-method gf  
+                             :lambda-list ,l-l  
+                             :qualifiers ,qus
+                             :specializers spec
+                             :body ',fn-code  
+                             :cmf (,@(das!compile-method-function
+                                      `,function-name  
+                                      `,lambda-list  
+                                      `,body)))
+             ))
       (if egf
           (override-gf)
           (create-new-gf))
