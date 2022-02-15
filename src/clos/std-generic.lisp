@@ -241,12 +241,17 @@
    'labels     'progv                                  
    'let        'quote ))
 
-(defun %clos-forbiden-gf-name (name)
-  (error "This name ~S is cannot use as name generic function" name))
+(defparameter +clos-prevent-name-msg+
+  #("Special form is an illegal DEFGENERIC name: ~S."
+    "The NAME argument to DEFGENERIC, ~S, is not a function name."))
 
-(defun %clos-prevent-special-gf-name (name)
+(defun %clos-forbiden-gf-name (name &optional (eidx 0))
+  (error (aref +clos-prevent-name-msg+ eidx) name))
+
+(defun %clos-prevent-special-form-gf-name (name)
   (if (jscl::memq name +clos-prevent-gf-name-table+)
-      (%clos-forbiden-gf-name name)))
+      (%clos-forbiden-gf-name name)
+      t))
 
 (defun correct-setf-pair-name-p (x)
   (and (= (length name) 2)
@@ -255,6 +260,12 @@
 
 (defun %clos-check-gf-setf-name (name)
   (unless (correct-setf-pair-p name)
+    (%clos-forbiden-gf-name name 1)))
+
+(defun %clos-check-gf-setf-name (name)
+  (cond ((correct-setf-pair-p name)
+         (%clos-prevent-special-form-gf-name (cadr name))
+    ;; The NAME argument to DEFGENERIC, (SETF xxx), is not a function name.
     (%clos-forbiden-gf-name name)))
 
 (defun %clos-prevent-ordinary-gf-name (name)
