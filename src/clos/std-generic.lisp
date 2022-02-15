@@ -201,6 +201,35 @@
  (defun canonicalize-defgeneric-options (options)
    (mapappend #'canonicalize-defgeneric-option options)))
 
+;;; das canonicalize-defgeneric
+(defun %canonicalize-defgeneric-option (option)
+   (let*
+       ((gfc-n mc-n doc-n))
+     (case (car option)
+       (:generic-function-class
+        (if gfc-n
+            (%clos-gf-double-option :generic-function-class)
+            (setq gfc-n t))
+        (list :generic-function-class
+              `(!find-class ',(cadr option))))
+       (:method-class
+        (if mc-n
+            (%clos-gf-double-option :method-class)
+            (setq gfc-n t))
+        (list :method-class
+              (if mc-n
+                  (%clos-gf-double-option :method-class)
+                  `(!find-class ',(cadr option))))
+        (:documentation
+         (if doc-n
+             (%clos-gf-double-option :documentation)
+             (list :documentation  ,(cadr option)))
+         (:method ,option))))))
+
+ (defun %canonicalize-defgeneric-options (options)
+   (mapappend #'%canonicalize-defgeneric-option options))
+
+
 ;;; find-generic-function looks up a generic function by name.  It's an
 ;;; artifact of the fact that our generic function metaobjects can't legally
 ;;; be stored a symbol's function value.
@@ -335,7 +364,7 @@
                   ,@fn-body) 
               args))))
   
-(defun %ensure-generic-function (function-name &rest all-keys)
+(defun %ensure-generic-function (function-name lambda-list &rest options)
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
         ((symbolp function-name)
@@ -343,8 +372,9 @@
          (%clos-prevent-ordinary-gf-name function-name))
         (t (error "Wrong GF name ~a" function-name)))
   (let ((egf (find-generic-function function-name nil))
-        (generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-        (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
+        (generic-function-class)
+        (method-class)
+        (methods (remove :method all-keys :key #'first :test-not #'eql))
         (gf-lambda-list (%lmapcar
                          (lambda (x) (if (consp x) (car x) x))
                          (get-keyword-from all-keys :lambda-list nil))))
