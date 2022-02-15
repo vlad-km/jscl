@@ -363,58 +363,108 @@
        (apply #'(lambda ,ll 
                   ,@fn-body) 
               args))))
+
+(defun %clos-gf-double-option-forbiden (function-name item)
+  (error "GF ~S - double option ~S forbiden" function-name item))
   
-(defun %ensure-generic-function (function-name lambda-list &rest options)
+(defun %ensure-generic-function (function-name lambda-list &rest options-methods)
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
         ((symbolp function-name)
          (%clos-prevent-special-gf-name function-name)
          (%clos-prevent-ordinary-gf-name function-name))
         (t (error "Wrong GF name ~a" function-name)))
-  (let ((egf (find-generic-function function-name nil))
-        (generic-function-class)
-        (method-class)
-        (methods (remove :method all-keys :key #'first :test-not #'eql))
-        (gf-lambda-list (%lmapcar
-                         (lambda (x) (if (consp x) (car x) x))
-                         (get-keyword-from all-keys :lambda-list nil))))
-    (flet ((override-gf ()
-             ;; override gf descriptor
-             (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
-             (setf-generic-function-lambda-list egf gf-lambda-list)
-             (setf-generic-function-methods egf '())
-             (finalize-generic-function egf)
-             egf)
-           (create-new-gf ()
-             ;; create new gf descriptor
-             (let*
-                 ((generic-function-class (get-keyword-from all-keys :generic-function-class *the-class-standard-gf*))
-                  (method-class (get-keyword-from all-keys :method-class *the-class-standard-method*))
-                  (gf (apply (if (eq generic-function-class *the-class-standard-gf*)
-                                 #'make-instance-standard-generic-function
-                                 #'make-instance)
-                             generic-function-class
-                             :name function-name
-                             :method-class method-class
-                             all-keys)))
-               (setf-find-generic-function function-name gf)
-               (setq egf gf)))
-           (expand-emf
-               (f-n l-l qus spec fn-code)
-             `(ensure-method gf  
-                             :lambda-list ,l-l  
-                             :qualifiers ,qus
-                             :specializers spec
-                             :body ',fn-code  
-                             :cmf (,@(das!compile-method-function
-                                      `,function-name  
-                                      `,lambda-list  
-                                      `,body)))
-             ))
+  (let* ((egf (find-generic-function function-name nil))
+         (generic-function-class)
+         (method-class)
+         (methods)
+         (documentation)
+         (gf-options (remove :method options :key #'first)) 
+         (gf-lambda-list (%lmapcar
+                          (lambda (x) (if (consp x) (car x) x))
+                          lambda-list)))
+    (labels ((option-class-extract (key default-class)
+               (let ((v (remove key gf-options :key #'first)))
+                 (if (> (length v) 1)
+                     (%clos-gf-double-option-forbiden function-name (car v)))
+                 (cond ((null v) default-class)
+                       (t (!find-class (cadr v))))))
+             (option-document-extract ()
+               (let ((v (member :documentation gf-options)))
+                 (if (> (length v) 1)
+                     (%clos-gf-double-option-forbiden function-name :documentation))
+                 ;; none
+                 ))
+             (option-methods-extract ()
+               (let ((v (remove :method gf-options :key #'first :test-not #'eql)))
+                 (when v
+                   (dolist (elt v)
+                     (rplaca elt function-name))
+                   (setq methods v))))
+             (override-gf ()
+               ;; override gf descriptor
+               (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
+               (setf-generic-function-lambda-list egf gf-lambda-list)
+               (setf-generic-function-methods egf '())
+               (finalize-generic-function egf)
+               egf)
+             (make-instance-standard-gf
+                 ()
+               (let (gf (std-allocate-instance *the-class-standard-gf*))
+                 (setf-generic-function-name gf function-name)
+                 (setf-generic-function-lambda-list gf lambda-list)
+                 (setf-generic-function-methods gf ())
+                 (setf-generic-function-method-class gf method-class)
+                 (finalize-generic-function gf)
+                 gf))
+             #+nil
+             (create-new-gf ()
+               ;; create new gf descriptor
+               (let*
+                   ((gf (apply (if (eq generic-function-class *the-class-standard-gf*)
+                                   #'make-instance-standard-generic-function
+                                   #'make-instance)
+                               generic-function-class
+                               :name function-name
+                               :method-class method-class
+                               all-keys)))
+                 (setf-find-generic-function function-name gf)
+                 (setq egf gf)))
+             (create-new-gf ()
+               ;; create new gf descriptor
+               (let*
+                   ((gf (make-instance-standard-gf)))
+                 (setf-find-generic-function function-name gf)
+                 (setq egf gf)))
+             (expand-emf
+                 (g!ll g!qus g!spec g!fn-code)
+               `(ensure-method egf  
+                               :lambda-list ,g!ll  
+                               :qualifiers ,g!qus
+                               :specializers g!spec
+                               :body ',g!fn-code  
+                               :cmf (,@(das!compile-method-function
+                                        `,function-name  
+                                        `,g!ll  
+                                        `,g!fn-code)))
+               ))
+      (setq generic-function-class (option-class-extract :generic-function-class *the-class-standard-gf*)
+            method-class (option-class-extract :generic-function-class *the-class-standard-method*)
+            methods (option-method-extract))
+      
       (if egf
           (override-gf)
           (create-new-gf))
-      egf)))
+      (setq methods-expander
+            (with-collect
+              (dolist (el methods)
+                (multiple-value-bind (function-name qualifiers lambda-list specializers body)
+                    (parse-defmethod el)
+                  (collect
+                      (expand-emf lambda-list qualifiers specializers body))))))
+      (values
+       methods-expander
+       egf))))
 
 
 ;;; end issue #423
