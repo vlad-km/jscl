@@ -246,7 +246,7 @@
 (defun %clos-forbiden-gf-name (name &optional (eidx 0))
   (error (aref +clos-prevent-name-msg+ eidx) name))
 
-(defun %clos-prevent-special-form-gf-name (name)
+(defun %clos-prevent-special-gf-name (name)
   (if (jscl::memq name +clos-prevent-gf-name-table+)
       (%clos-forbiden-gf-name name)
       t))
@@ -344,15 +344,15 @@
          (method-class)
          (methods)
          (documentation)
-         (gf-options (remove :method options :key #'first)) 
+         (gf-options (remove :method options-methods :key #'first)) 
          (gf-lambda-list (%lmapcar
                           (lambda (x) (if (consp x) (car x) x))
                           lambda-list)))
     (labels ((option-class-extract (key default-class)
                (let ((v (remove key gf-options :key #'first)))
-                 (if (> (length v) 1)
-                     (%clos-gf-double-option-forbiden function-name (car v)))
-                 (cond ((null v) default-class)
+                 (cond ((> (length v) 1)
+                        (%clos-gf-double-option-forbiden function-name (car v)))
+                       ((null v) default-class)
                        (t (!find-class (cadr v))))))
              (option-document-extract
                  ()
