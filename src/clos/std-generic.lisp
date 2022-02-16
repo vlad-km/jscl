@@ -389,19 +389,22 @@
                      (%clos-gf-double-option-forbiden function-name (car v)))
                  (cond ((null v) default-class)
                        (t (!find-class (cadr v))))))
-             (option-document-extract ()
+             (option-document-extract
+                 ()
                (let ((v (member :documentation gf-options)))
                  (if (> (length v) 1)
                      (%clos-gf-double-option-forbiden function-name :documentation))
                  ;; none
                  ))
-             (option-methods-extract ()
+             (option-methods-extract
+                 ()
                (let ((v (remove :method gf-options :key #'first :test-not #'eql)))
                  (when v
                    (dolist (elt v)
                      (rplaca elt function-name))
                    (setq methods v))))
-             (override-gf ()
+             (override-gf
+                 ()
                ;; override gf descriptor
                (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
                (setf-generic-function-lambda-list egf lambda-list)
@@ -430,10 +433,10 @@
                                all-keys)))
                  (setf-find-generic-function function-name gf)
                  (setq egf gf)))
-             (create-new-gf ()
+             (create-new-gf
+                 ()
                ;; create new gf descriptor
-               (let*
-                   ((gf (make-instance-standard-gf)))
+               (let ((gf (make-instance-standard-gf)))
                  (setf-find-generic-function function-name gf)
                  (setq egf gf)))
              (expand-emf
