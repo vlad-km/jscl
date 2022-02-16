@@ -404,7 +404,7 @@
              (override-gf ()
                ;; override gf descriptor
                (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
-               (setf-generic-function-lambda-list egf gf-lambda-list)
+               (setf-generic-function-lambda-list egf lambda-list)
                (setf-generic-function-methods egf '())
                (finalize-generic-function egf)
                egf)
@@ -412,7 +412,7 @@
                  ()
                (let (gf (std-allocate-instance *the-class-standard-gf*))
                  (setf-generic-function-name gf function-name)
-                 (setf-generic-function-lambda-list gf lambda-list)
+                 (setf-generic-function-lambda-list lambda-list)
                  (setf-generic-function-methods gf ())
                  (setf-generic-function-method-class gf method-class)
                  (finalize-generic-function gf)
