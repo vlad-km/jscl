@@ -194,41 +194,10 @@
      (:method-class
       (list ':method-class
             `(!find-class ',(cadr option))))
-     (:documentation
-      (list ':documentation ,(cadr option)))
      (t (list `',(car option) `',(cadr option)))))
 
  (defun canonicalize-defgeneric-options (options)
    (mapappend #'canonicalize-defgeneric-option options)))
-
-;;; das canonicalize-defgeneric
-(defun %canonicalize-defgeneric-option (option)
-   (let*
-       ((gfc-n mc-n doc-n))
-     (case (car option)
-       (:generic-function-class
-        (if gfc-n
-            (%clos-gf-double-option :generic-function-class)
-            (setq gfc-n t))
-        (list :generic-function-class
-              `(!find-class ',(cadr option))))
-       (:method-class
-        (if mc-n
-            (%clos-gf-double-option :method-class)
-            (setq gfc-n t))
-        (list :method-class
-              (if mc-n
-                  (%clos-gf-double-option :method-class)
-                  `(!find-class ',(cadr option))))
-        (:documentation
-         (if doc-n
-             (%clos-gf-double-option :documentation)
-             (list :documentation  ,(cadr option)))
-         (:method ,option))))))
-
- (defun %canonicalize-defgeneric-options (options)
-   (mapappend #'%canonicalize-defgeneric-option options))
-
 
 ;;; find-generic-function looks up a generic function by name.  It's an
 ;;; artifact of the fact that our generic function metaobjects can't legally
@@ -288,14 +257,10 @@
        (symbolp (car name))))
 
 (defun %clos-check-gf-setf-name (name)
-  (unless (correct-setf-pair-p name)
-    (%clos-forbiden-gf-name name 1)))
-
-(defun %clos-check-gf-setf-name (name)
   (cond ((correct-setf-pair-p name)
-         (%clos-prevent-special-form-gf-name (cadr name))
-    ;; The NAME argument to DEFGENERIC, (SETF xxx), is not a function name.
-    (%clos-forbiden-gf-name name)))
+         (%clos-prevent-special-form-gf-name (cadr name)))
+        ;; The NAME argument to DEFGENERIC, (SETF xxx), is not a function name.
+        (t (%clos-forbiden-gf-name name))))
 
 (defun %clos-prevent-ordinary-gf-name (name)
   (if (fboundp name)
