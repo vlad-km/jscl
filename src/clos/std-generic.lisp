@@ -252,9 +252,9 @@
       t))
 
 (defun correct-setf-pair-p (x)
-  (and (= (length name) 2)
-       (eq (car name) 'setf)
-       (symbolp (car name))))
+  (and (= (length x) 2)
+       (eq (car x) 'setf)
+       (symbolp (car x))))
 
 (defun %clos-check-gf-setf-name (name)
   (cond ((correct-setf-pair-p name)
@@ -308,7 +308,7 @@
          CLOS system may be unstable. " exists-gf-name))
     t))
 
-
+#+nil
 (defun das!compile-method-function  (fname ll fn-body) 
   `(lambda (args next-emfun) 
      (flet ((call-next-method (&rest cnm-args) 
