@@ -339,21 +339,21 @@
          (generic-expander nil))
     (labels ((option-class-extract
                  (key default-class)
-               (let ((v (remove key gf-options :key #'first)))
+               (let ((v (remove key options-methods :key #'first)))
                  (cond ((> (length v) 1)
                         (%clos-gf-double-option-forbiden function-name (car v)))
                        ((null v) default-class)
                        (t (!find-class (cadr v))))))
              (option-document-extract
                  ()
-               (let ((v (member :documentation gf-options)))
+               (let ((v (member :documentation options-methods)))
                  (if (> (length v) 1)
                      (%clos-gf-double-option-forbiden function-name :documentation))
                  ;; none
                  ))
              (option-methods-extract
                  ()
-               (let ((v (remove :method gf-options :key #'first :test-not #'eql)))
+               (let ((v (remove :method options-methods :key #'first :test-not #'eql)))
                  (when v
                    (dolist (elt v)
                      (rplaca elt function-name))
