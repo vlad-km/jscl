@@ -335,7 +335,8 @@
          (generic-function-class)
          (method-class)
          (methods)
-         (documentation))
+         (documentation)
+         (generic-expander nil))
     (labels ((option-class-extract
                  (key default-class)
                (let ((v (remove key gf-options :key #'first)))
@@ -381,18 +382,18 @@
                  (setf-find-generic-function function-name gf)
                  (setq egf gf)))
              (expand-emf   (g!ll g!qus g!spec g!fn-code)
-                 (setq g!ll (canonicalize-defgeneric-ll g!ll)
-                       g!qus (canonicalize-defgeneric-ll g!qus)
-                       g!spec (canonicalize-specializers g!spec))
-              `(ensure-method (find-generic-function ',function-name)  
+               (setq g!ll (canonicalize-defgeneric-ll g!ll)
+                     g!qus (canonicalize-defgeneric-ll g!qus)
+                     g!spec (canonicalize-specializers g!spec))
+               `(ensure-method (find-generic-function ',function-name)  
                                :lambda-list ,g!ll  
                                :qualifiers ,g!qus
                                :specializers ,g!spec
                                :body ',g!fn-code  
                                :cmf (compile-method-function
-                                        ,function-name  
-                                        ,(kludge-arglist g!ll)  
-                                        ,g!fn-code))
+                                     ,function-name  
+                                     ,(kludge-arglist g!ll)  
+                                     ,g!fn-code))
 
                ))
       (setq generic-function-class (option-class-extract :generic-function-class *the-class-standard-gf*)
@@ -402,16 +403,17 @@
       (if egf
           (override-gf)
           (create-new-gf))
-      (setq methods-expander
+      (setq generic-expander
             (with-collect
               (dolist (el methods)
                 (multiple-value-bind (function-name qualifiers lambda-list specializers body)
                     (parse-defmethod el)
                   (collect
-                      (expand-emf (kludge-arglist lambda-list) qualifiers specializers body))))))
-      (values
-       methods-expander
-       egf))))
+                      (expand-emf (kludge-arglist lambda-list) qualifiers specializers body))))
+              (collect
+                  `(find-generic-function ',function-name))))
+      generic-expander
+      )))
 
 
 ;;; end issue #423
