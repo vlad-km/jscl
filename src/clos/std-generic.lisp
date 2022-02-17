@@ -313,7 +313,7 @@
   `(lambda (args next-emfun) 
      (flet ((call-next-method (&rest cnm-args) 
                               (if (null next-emfun) 
-                                  (error "No next method for the generic function ~S." ,fname) 
+                                  (error "No next method for the generic function ~S." ',fname) 
                                 (funcall next-emfun (or cnm-args args)))) 
             (next-method-p () 
                            (not (null next-emfun)))) 
@@ -380,17 +380,20 @@
                (let ((gf (make-instance-standard-gf)))
                  (setf-find-generic-function function-name gf)
                  (setq egf gf)))
-             (expand-emf
-                 (g!ll g!qus g!spec g!fn-code)
-               `(ensure-method egf  
+             (expand-emf   (g!ll g!qus g!spec g!fn-code)
+                 (setq g!ll (canonicalize-defgeneric-ll g!ll)
+                       g!qus (canonicalize-defgeneric-ll g!qus)
+                       g!spec (canonicalize-specializers g!spec))
+              `(ensure-method (find-generic-function ',function-name)  
                                :lambda-list ,g!ll  
                                :qualifiers ,g!qus
                                :specializers ,g!spec
                                :body ',g!fn-code  
-                               :cmf (,@(das!compile-method-function
-                                        `,function-name  
-                                        `,g!ll  
-                                        `,g!fn-code)))
+                               :cmf (compile-method-function
+                                        ,function-name  
+                                        ,(kludge-arglist g!ll)  
+                                        ,g!fn-code))
+
                ))
       (setq generic-function-class (option-class-extract :generic-function-class *the-class-standard-gf*)
             method-class (option-class-extract :method-class  *the-class-standard-method*)
