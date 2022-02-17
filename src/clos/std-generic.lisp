@@ -223,9 +223,9 @@
 ;;; Issue #423
 ;;  https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
 ;;;
-(defvar *clos-override-general-function* nil "Enable/Disable override general-function. Default - disable")
-(defun %clos-check-over-gf-mode nil *clos-override-general-function*)
-(defun clos-override-gf (&optional (enable t)) (setq *clos-override-general-function* enable))
+#+nil (defvar *clos-override-general-function* nil "Enable/Disable override general-function. Default - disable")
+#+nil (defun %clos-check-over-gf-mode nil *clos-override-general-function*)
+#+nil (defun clos-override-gf (&optional (enable t)) (setq *clos-override-general-function* enable))
 
 (defparameter +clos-prevent-gf-name-table+
   (list 
@@ -241,17 +241,17 @@
 
 (defparameter +clos-prevent-name-msg+
   #("Special form is an illegal DEFGENERIC name: ~S."
-    "The NAME argument to DEFGENERIC, ~S, is not a function name."))
+    "~S - aready names an ordinary function."))
 
 (defun %clos-forbiden-gf-name (name &optional (eidx 0))
   (error (aref +clos-prevent-name-msg+ eidx) name))
 
 (defun %clos-prevent-special-gf-name (name)
   (if (jscl::memq name +clos-prevent-gf-name-table+)
-      (%clos-forbiden-gf-name name)
+      (%clos-forbiden-gf-name name 0)
       t))
 
-(defun correct-setf-pair-name-p (x)
+(defun correct-setf-pair-p (x)
   (and (= (length name) 2)
        (eq (car name) 'setf)
        (symbolp (car name))))
@@ -259,19 +259,13 @@
 (defun %clos-check-gf-setf-name (name)
   (cond ((correct-setf-pair-p name)
          (%clos-prevent-special-form-gf-name (cadr name)))
-        ;; The NAME argument to DEFGENERIC, (SETF xxx), is not a function name.
         (t (%clos-forbiden-gf-name name))))
 
 (defun %clos-prevent-ordinary-gf-name (name)
   (if (fboundp name)
-      (cond ((find-generic-function name nil)
-             ;; exists gf
-             (if *clos-override-general-function*
-                 t
-                 (%clos-forbiden-gf-name name)))
-            ;; exists function - not GF
-            (t (%clos-forbiden-gf-name name)))))
-
+      (unless (find-generic-function name nil)
+        (%clos-forbiden-gf-name name 1)))
+  t)
 
 (defun %clos-incompatible-gf-classes (name)
   (error "New ~S GF definition has incompatible classes." name))
@@ -310,10 +304,8 @@
     (setq exists-lll (length (!slot-value exists-gf 'lambda-list))
           new-lll (length new-ll))
     (unless (eq exists-lll new-lll)
-      (if *clos-override-general-function*
           (warn "New ~S GF definition lambda list overriden exists.
-         CLOS system may be unstable. " exists-gf-name)
-          (error "New GF ~s definition incompatible with exists." exists-gf-name)))
+         CLOS system may be unstable. " exists-gf-name))
     t))
 
 
@@ -330,7 +322,7 @@
               args))))
 
 (defun %clos-gf-double-option-forbiden (function-name item)
-  (error "GF ~S - double option ~S forbiden" function-name item))
+  (error "GF ~S - option ~S reuse is not allowed" function-name item))
   
 (defun %ensure-generic-function (function-name lambda-list &rest options-methods)
   (cond ((consp function-name)
@@ -343,12 +335,9 @@
          (generic-function-class)
          (method-class)
          (methods)
-         (documentation)
-         (gf-options (remove :method options-methods :key #'first)) 
-         (gf-lambda-list (%lmapcar
-                          (lambda (x) (if (consp x) (car x) x))
-                          lambda-list)))
-    (labels ((option-class-extract (key default-class)
+         (documentation))
+    (labels ((option-class-extract
+                 (key default-class)
                (let ((v (remove key gf-options :key #'first)))
                  (cond ((> (length v) 1)
                         (%clos-gf-double-option-forbiden function-name (car v)))
@@ -378,26 +367,13 @@
                egf)
              (make-instance-standard-gf
                  ()
-               (let (gf (std-allocate-instance *the-class-standard-gf*))
+               (let ((gf (std-allocate-instance *the-class-standard-gf*)))
                  (setf-generic-function-name gf function-name)
                  (setf-generic-function-lambda-list lambda-list)
                  (setf-generic-function-methods gf ())
                  (setf-generic-function-method-class gf method-class)
                  (finalize-generic-function gf)
                  gf))
-             #+nil
-             (create-new-gf ()
-               ;; create new gf descriptor
-               (let*
-                   ((gf (apply (if (eq generic-function-class *the-class-standard-gf*)
-                                   #'make-instance-standard-generic-function
-                                   #'make-instance)
-                               generic-function-class
-                               :name function-name
-                               :method-class method-class
-                               all-keys)))
-                 (setf-find-generic-function function-name gf)
-                 (setq egf gf)))
              (create-new-gf
                  ()
                ;; create new gf descriptor
@@ -409,7 +385,7 @@
                `(ensure-method egf  
                                :lambda-list ,g!ll  
                                :qualifiers ,g!qus
-                               :specializers g!spec
+                               :specializers ,g!spec
                                :body ',g!fn-code  
                                :cmf (,@(das!compile-method-function
                                         `,function-name  
@@ -417,7 +393,7 @@
                                         `,g!fn-code)))
                ))
       (setq generic-function-class (option-class-extract :generic-function-class *the-class-standard-gf*)
-            method-class (option-class-extract :generic-function-class *the-class-standard-method*)
+            method-class (option-class-extract :method-class  *the-class-standard-method*)
             methods (option-method-extract))
       
       (if egf
@@ -429,7 +405,7 @@
                 (multiple-value-bind (function-name qualifiers lambda-list specializers body)
                     (parse-defmethod el)
                   (collect
-                      (expand-emf lambda-list qualifiers specializers body))))))
+                      (expand-emf (kludge-arglist lambda-list) qualifiers specializers body))))))
       (values
        methods-expander
        egf))))
