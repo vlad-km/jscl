@@ -221,11 +221,7 @@
 ;;; ensure-generic-function
 ;;; @vlad-km
 ;;; Issue #423
-;;  https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
-;;;
-#+nil (defvar *clos-override-general-function* nil "Enable/Disable override general-function. Default - disable")
-#+nil (defun %clos-check-over-gf-mode nil *clos-override-general-function*)
-#+nil (defun clos-override-gf (&optional (enable t)) (setq *clos-override-general-function* enable))
+;;; https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
 
 (defparameter +clos-prevent-gf-name-table+
   (list 
