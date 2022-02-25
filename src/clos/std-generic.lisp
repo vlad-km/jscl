@@ -308,19 +308,6 @@
          CLOS system may be unstable. " exists-gf-name))
     t))
 
-#+nil
-(defun das!compile-method-function  (fname ll fn-body) 
-  `(lambda (args next-emfun) 
-     (flet ((call-next-method (&rest cnm-args) 
-                              (if (null next-emfun) 
-                                  (error "No next method for the generic function ~S." ',fname) 
-                                (funcall next-emfun (or cnm-args args)))) 
-            (next-method-p () 
-                           (not (null next-emfun)))) 
-       (apply #'(lambda ,ll 
-                  ,@fn-body) 
-              args))))
-
 (defun %clos-gf-double-option-forbiden (function-name item)
   (error "GF ~S - option ~S reuse is not allowed" function-name item))
   
