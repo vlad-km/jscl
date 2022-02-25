@@ -270,6 +270,7 @@
 (defun %clos-incompatible-gf-classes (name)
   (error "New ~S GF definition has incompatible classes." name))
 
+;;; (temporary note) - Stable version
 (defun !ensure-generic-function (function-name &rest all-keys)
   (let ((egf (find-generic-function function-name nil)))
     (if egf
@@ -289,6 +290,7 @@
           (setf-find-generic-function function-name gf)
           gf))))
 
+;;; (temporary note) - New version (not tested)
 (defun %clos-check-congruence-gfs (exists-gf new-gf-class new-method-class new-ll)
   (let ((exists (class-of exists-gf))
         (exists-gf-name (!slot-value exists-gf 'name))
