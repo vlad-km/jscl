@@ -303,6 +303,7 @@
     ;; check lambda-list
     (setq exists-lll (length (!slot-value exists-gf 'lambda-list))
           new-lll (length new-ll))
+    #+jscl
     (unless (eq exists-lll new-lll)
           (warn "New ~S GF definition lambda list overriden exists.
          CLOS system may be unstable. " exists-gf-name))
