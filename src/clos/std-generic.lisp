@@ -324,7 +324,7 @@
 (defun %clos-gf-double-option-forbiden (function-name item)
   (error "GF ~S - option ~S reuse is not allowed" function-name item))
   
-(defun %ensure-generic-function (function-name lambda-list &rest options-methods)
+(defun %ensure-generic-function (function-name lambda-list options-methods)
   (cond ((consp function-name)
          (%clos-check-gf-setf-name function-name))
         ((symbolp function-name)
@@ -409,9 +409,10 @@
                 (multiple-value-bind (function-name qualifiers lambda-list specializers body)
                     (parse-defmethod el)
                   (collect
-                      (expand-emf (kludge-arglist lambda-list) qualifiers specializers body))))
+                      (expand-emf lambda-list qualifiers specializers body))))
               (collect
                   `(find-generic-function ',function-name))))
+      (push 'progn generic-expander)
       generic-expander
       )))
 
