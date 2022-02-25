@@ -343,6 +343,7 @@
                (let ((v (remove :method options-methods :key #'first :test-not #'eql)))
                  (when v
                    (dolist (elt v)
+                     ;; substitute for `parse-defmethod` format
                      (rplaca elt function-name))
                    (setq methods v))))
              (override-gf
