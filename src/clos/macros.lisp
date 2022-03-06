@@ -20,11 +20,21 @@
 ;;; defgeneric
 ;;; from std-generic.lisp
 ;;; from original closette.lisp lines 825-832
+
+#+nil
 (defmacro defgeneric (function-name lambda-list &rest options)
   `(!ensure-generic-function ',function-name
                              :lambda-list ,(canonicalize-defgeneric-ll lambda-list)
                              ,@(canonicalize-defgeneric-options options)))
 
+
+
+(defmacro defgeneric (function-name lambda-list &rest options)
+;;;(defmacro das!defgeneric-expand (function-name lambda-list &rest options)  
+  `(progn 
+     ,(jscl::%ensure-generic-function `,function-name  
+                                      `,lambda-list  
+                                      `,options)))
 
 ;;; defmethod
 ;;; from std-method.lisp
