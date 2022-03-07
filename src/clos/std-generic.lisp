@@ -223,48 +223,50 @@
 ;;; Issue #423
 ;;; https://github.com/jscl-project/jscl/issues/423#:~:text=generic%2Dfunction%20refactoring-,%23423,-Open
 
-(defparameter +clos-prevent-gf-name-table+
-  (list 
-   'block      'let*                  'return-from      
-   'catch      'load-time-value       'setq             
-   'eval-when  'locally               'symbol-macrolet  
-   'flet       'macrolet              'tagbody          
-   'function   'multiple-value-call   'the              
-   'go         'multiple-value-prog1  'throw            
-   'if         'progn                 'unwind-protect   
-   'labels     'progv                                  
-   'let        'quote ))
+(eval-always
+ (defparameter +clos-prevent-gf-name-table+
+   (list 
+    'block      'let*                  'return-from      
+    'catch      'load-time-value       'setq             
+    'eval-when  'locally               'symbol-macrolet  
+    'flet       'macrolet              'tagbody          
+    'function   'multiple-value-call   'the              
+    'go         'multiple-value-prog1  'throw            
+    'if         'progn                 'unwind-protect   
+    'labels     'progv                                  
+    'let        'quote )))
 
-(defparameter +clos-prevent-name-msg+
-  #("Special form is an illegal DEFGENERIC name: ~S."
-    "~S - aready names an ordinary function."))
+(eval-always
+ (defparameter +clos-prevent-name-msg+
+   #("Special form is an illegal DEFGENERIC name: ~S."
+     "~S - aready names an ordinary function."))
 
-(defun %clos-forbiden-gf-name (name &optional (eidx 0))
-  (error (aref +clos-prevent-name-msg+ eidx) name))
+ (defun %clos-forbiden-gf-name (name &optional (eidx 0))
+   (error (aref +clos-prevent-name-msg+ eidx) name))
 
-(defun %clos-prevent-special-gf-name (name)
-  (if (jscl::memq name +clos-prevent-gf-name-table+)
-      (%clos-forbiden-gf-name name 0)
-      t))
+ (defun %clos-prevent-special-gf-name (name)
+   (if (jscl::memq name +clos-prevent-gf-name-table+)
+       (%clos-forbiden-gf-name name 0)
+       t))
 
-(defun correct-setf-pair-p (x)
-  (and (= (length x) 2)
-       (eq (car x) 'setf)
-       (symbolp (car x))))
+ (defun correct-setf-pair-p (x)
+   (and (= (length x) 2)
+        (eq (car x) 'setf)
+        (symbolp (car x))))
 
-(defun %clos-check-gf-setf-name (name)
-  (cond ((correct-setf-pair-p name)
-         (%clos-prevent-special-form-gf-name (cadr name)))
-        (t (%clos-forbiden-gf-name name))))
+ (defun %clos-check-gf-setf-name (name)
+   (cond ((correct-setf-pair-p name)
+          (%clos-prevent-special-form-gf-name (cadr name)))
+         (t (%clos-forbiden-gf-name name))))
 
-(defun %clos-prevent-ordinary-gf-name (name)
-  (if (fboundp name)
-      (unless (find-generic-function name nil)
-        (%clos-forbiden-gf-name name 1)))
-  t)
+ (defun %clos-prevent-ordinary-gf-name (name)
+   (if (fboundp name)
+       (unless (find-generic-function name nil)
+         (%clos-forbiden-gf-name name 1)))
+   t)
 
-(defun %clos-incompatible-gf-classes (name)
-  (error "New ~S GF definition has incompatible classes." name))
+ (defun %clos-incompatible-gf-classes (name)
+   (error "New ~S GF definition has incompatible classes." name)))
 
 ;;; (temporary note) - Stable version
 (defun !ensure-generic-function (function-name &rest all-keys)
@@ -290,20 +292,18 @@
 (defun %clos-check-congruence-gfs (exists-gf new-gf-class new-method-class new-ll)
   (let ((exists (class-of exists-gf))
         (exists-gf-name (!slot-value exists-gf 'name))
-        (exists-lll)
-        (new-lll))
-    ;; check general-function class
+        (exists-lll (length (!slot-value exists-gf 'lambda-list)))
+        (new-lll (length new-ll)))
+    ;; check generic-function class
     (unless (eq (class-of exists-gf) new-gf-class)
       (%clos-incompatible-gf-classes (!slot-value exists-gf 'name)))
     ;; check method class
     (unless (eq (!slot-value exists-gf 'method-class) new-method-class)
       (%clos-incompatible-gf-classes (!slot-value exists-gf 'name)))
     ;; check lambda-list
-    (setq exists-lll (length (!slot-value exists-gf 'lambda-list))
-          new-lll (length new-ll))
     #+jscl
     (unless (eq exists-lll new-lll)
-          (warn "New ~S GF definition lambda list overriden exists.
+      (warn "New ~S GF definition lambda list overriden exists.
          CLOS system may be unstable. " exists-gf-name))
     t))
 
