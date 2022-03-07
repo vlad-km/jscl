@@ -347,7 +347,6 @@
                    (setq methods v))))
              (override-gf
                  ()
-               ;; override gf descriptor
                (%clos-check-congruence-gfs egf generic-function-class method-class gf-lambda-list)
                (setf-generic-function-lambda-list egf lambda-list)
                (setf-generic-function-methods egf '())
@@ -364,7 +363,6 @@
                  gf))
              (create-new-gf
                  ()
-               ;; create new gf descriptor
                (let ((gf (make-instance-standard-gf)))
                  (setf-find-generic-function function-name gf)
                  (setq egf gf)))
