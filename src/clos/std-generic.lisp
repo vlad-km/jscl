@@ -397,7 +397,7 @@
                       (expand-emf lambda-list qualifiers specializers body))))
               (collect
                   `(find-generic-function ',function-name))))
-      (push 'progn generic-expander)
+      ;;(push 'progn generic-expander)
       generic-expander
       )))
 
